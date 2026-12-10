@@ -251,8 +251,8 @@ function rec(id, ok){ const r = DB.p[id] || {n:0,k:0,last:0}; r.n++; if(ok) r.k+
 // ---------- settings ----------
 const S = Object.assign({mode:'practice', lecs:LECS.map(l=>l[0]), fmts:['m','t'], prio:'all', count:20, smart:true, sec:'core'}, DB.set || {});
 if(!S.sec) S.sec='core';
-// Exam mode mixes the sets like the real exam (Mathias, 10 Dec): about 45% Core, 30% Cases, 15% Calculations, 10% Extra (book).
-const MIX = [['core',0.45,'Core',q=>!!(q.k||q.kc)],['case',0.30,'Cases',q=>!!q.cs],['calc',0.15,'Calculations',q=>!!q.cl],['extra',0.10,'Extra',q=>!q.k && !!q.e && !q.cs && !q.co]];
+// Exam mode mixes the sets like the real exam (Mathias, 10 Dec): about 45% Core, 30% Cases, 15% Calculations, 10% Full bank and Extra.
+const MIX = [['core',0.45,'Core',q=>!!(q.k||q.kc)],['case',0.30,'Cases',q=>!!q.cs],['calc',0.15,'Calculations',q=>!!q.cl],['extra',0.10,'Full bank/Extra',q=>!q.k && !q.cs && !q.co]];
 function mixedExam(){ return S.mode==='exam' && S.mix!==false; }
 function inSec(q){ if(mixedExam()) return MIX.some(m=>m[3](q)); return S.sec==='calc' ? !!q.cl : S.sec==='case' ? !!q.cs : S.sec==='core' ? (!!q.k || !!q.kc) : S.sec==='extra' ? (!q.k && !!q.e && !q.cs && !q.co) : (!q.k && !q.e && !q.cs && !q.co); }
 function saveSet(){ DB.set = S; save(); }
@@ -298,7 +298,7 @@ function renderSetup(){
   app.append(h('div',{class:'stack'},
     h('div',null, h('h1',{text:'Train for the exam'}),
       h('p',{class:'lead', text: mixedExam()
-        ? `Mixed exam: each exam mixes the sets like the real exam, about 45% Core, 30% Cases, 15% Calculations and 10% Extra, drawn from the lectures you pick (${SQ.length} questions to draw from). No answers until you submit. Pick a single set below if you want an exam from that set only.`
+        ? `Mixed exam: each exam mixes the sets like the real exam, about 45% Core, 30% Cases, 15% Calculations and 10% from the Full bank and Extra, drawn from the lectures you pick (${SQ.length} questions to draw from). No answers until you submit. Pick a single set below if you want an exam from that set only.`
         : S.sec==='core'
         ? `Core ${SQ.length}: the most important questions in the course: the lecturer's sample questions, the key topics tested from more than one side, and the most important slide, lecture, guest-lecture and case questions, plus a few short calculations. About 4 multiple choice to 1 yes/no, as on the exam. Each quiz takes questions you have not seen first, then the ones you saw longest ago, so you cover the whole set.`
         : S.sec==='case'
@@ -310,7 +310,7 @@ function renderSetup(){
         : `${SQ.length} questions, about 70% from the slides, 10% from what the lecturer said in class, and 20% from the textbook, readings and guest lectures. Single-answer multiple choice and true/false, just like the exam.`})),
     block('Question set', S.mode==='exam' ? h('div',{class:'seg one', role:'group'},
         h('button',{id:'sec-mix','aria-pressed':String(mixedExam()), on:{click:()=>{S.mix=true; saveSet(); renderSetup();}}},
-          h('b',{text:'Mixed exam'}), h('span',{class:'d',text:'About 45% Core · 30% Cases · 15% Calculations · 10% Extra, like the real exam'}))) : null,
+          h('b',{text:'Mixed exam'}), h('span',{class:'d',text:'About 45% Core · 30% Cases · 15% Calculations · 10% Full bank and Extra, like the real exam'}))) : null,
       h('div',{class:'seg sec', role:'group'}, [['core','Core '+BANK.filter(q=>q.k||q.kc).length,'The most important · start here'],['full','Full bank','Slides first · '+BANK.filter(q=>!q.k&&!q.e&&!q.cs&&!q.co).length+' questions'],['extra','Extra','Less likely on the exam · '+BANK.filter(q=>q.e).length],['case','Cases '+BANK.filter(q=>q.cs).length,'Real cases · hardest'],['calc','Calculations '+BANK.filter(q=>q.cl).length,'Short sums only']].map(([k,t,d]) =>
       h('button',{id:'sec-'+k,'aria-pressed':String(!mixedExam() && S.sec===k), on:{click:()=>{S.sec=k; if(S.mode==='exam') S.mix=false; saveSet(); renderSetup();}}},
         h('b',{text:t}), h('span',{class:'d',text:d}))))),
