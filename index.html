@@ -293,7 +293,7 @@ function renderSetup(){
   app.append(h('div',{class:'stack'},
     h('div',null, h('h1',{class:'welcome', text:'Welcome to a special exam preparation platform designed by Sir Mathias'}),
       h('p',{class:'intro', text:"We are not here to pass. We are here for an A, and we dream big. Every wrong answer is just the A warming up. A special welcome to K‑dog, our most loyal user: the questions have been waiting for you."}),
-      mixedExam() ? null : h('p',{class:'lead', text: false
+      (mixedExam() || S.sec==='full') ? null : h('p',{class:'lead', text: false
         ? ''
         : S.sec==='core'
         ? `Core ${SQ.length}: the most important questions in the course: the lecturer's sample questions, the key topics tested from more than one side, and the most important slide, lecture, guest-lecture and case questions, plus a few short calculations. About 4 multiple choice to 1 yes/no, as on the exam. Each quiz takes questions you have not seen first, then the ones you saw longest ago, so you cover the whole set.`
