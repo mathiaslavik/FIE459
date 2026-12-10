@@ -95,6 +95,8 @@ section.block{display:grid;gap:10px}
 .seg button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 6px 18px var(--glow)}
 .seg.sec{grid-template-columns:repeat(5,1fr)}
 .seg.one{grid-template-columns:1fr;margin-bottom:8px}
+h1.welcome{font-size:clamp(24px,5vw,34px);line-height:1.15}
+p.intro{font-size:16px;line-height:1.5;margin:10px 0 8px;font-weight:500}
 .seg button[aria-pressed="true"] .ic{background:var(--accent);color:var(--accent-ink)}
 
 /* lectures */
@@ -296,7 +298,8 @@ function renderSetup(){
   const SQ = BANK.filter(inSec), all = SQ.map(q=>DB.p[q.id]).filter(Boolean), seen = all.length, lastOk = all.filter(r=>r.last>0).length, lastBad = seen-lastOk;
   const pct = SQ.length ? lastOk/SQ.length : 0;
   app.append(h('div',{class:'stack'},
-    h('div',null, h('h1',{text:'Train for the exam'}),
+    h('div',null, h('h1',{class:'welcome', text:'Welcome to a special exam preparation platform designed by Sir Mathias'}),
+      h('p',{class:'intro', text:"We are not here to pass. We are here for an A, and we dream big. Every wrong answer is just the A warming up. A special welcome to K‑dog, our most loyal user: the questions have been waiting for you."}),
       h('p',{class:'lead', text: mixedExam()
         ? `Mixed exam: each exam mixes the sets like the real exam, about 45% Core, 30% Cases, 15% Calculations and 10% from the Full bank and Extra, drawn from the lectures you pick (${SQ.length} questions to draw from). No answers until you submit. Pick a single set below if you want an exam from that set only.`
         : S.sec==='core'
