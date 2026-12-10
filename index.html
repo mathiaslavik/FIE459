@@ -293,17 +293,7 @@ function renderSetup(){
   app.append(h('div',{class:'stack'},
     h('div',null, h('h1',{class:'welcome', text:'Welcome to a special exam preparation platform designed by Sir Mathias'}),
       h('p',{class:'intro', text:"We are not here to pass. We are here for an A, and we dream big. Every wrong answer is just the A warming up. A special welcome to K‑dog, our most loyal user: the questions have been waiting for you."}),
-      (mixedExam() || S.sec==='full') ? null : h('p',{class:'lead', text: false
-        ? ''
-        : S.sec==='core'
-        ? `Core ${SQ.length}: the most important questions in the course: the lecturer's sample questions, the key topics tested from more than one side, and the most important slide, lecture, guest-lecture and case questions, plus a few short calculations. About 4 multiple choice to 1 yes/no, as on the exam. Each quiz takes questions you have not seen first, then the ones you saw longest ago, so you cover the whole set.`
-        : S.sec==='case'
-        ? `Cases ${SQ.length}: real cases and recent news linked to the theory, harder than the rest. Part 1 follows the lectures, part 2 has very difficult cases, part 3 drills finance as usual vs SF 1.0, 2.0 and 3.0, and part 4 tests news from 2025–26 (court rulings, COP30 and COP31, new EU rules, cat bonds). Explanations in Norwegian, key terms in English.`
-        : S.sec==='calc'
-        ? `Calculations ${SQ.length}: short sums of the kind the exam can ask, at the level of the slides and the book: externalities and Pigouvian taxes, integrated value and the SF stages, scenario-weighted values, carbon accounting, labelled bonds, bank expected loss and capital, and insurance (combined ratio, profit, average annual loss, return periods, pooling, reinsurance). One to three steps, no CAPM or DCF. Each explanation shows the steps in Norwegian, with key terms in English.`
-        : S.sec==='extra'
-        ? `Extra ${SQ.length}: questions that are less likely on the exam: book details beyond the slides, study results and fine detail. Use these after the main bank.`
-        : `${SQ.length} questions, about 70% from the slides, 10% from what the lecturer said in class, and 20% from the textbook, readings and guest lectures. Single-answer multiple choice and true/false, just like the exam.`})),
+      null),
     block('Question set', S.mode==='exam' ? h('div',{class:'seg one', role:'group'},
         h('button',{id:'sec-mix','aria-pressed':String(mixedExam()), on:{click:()=>{S.mix=true; saveSet(); renderSetup();}}},
           h('b',{text:'Mixed exam'}), h('span',{class:'d',text:'About 45% Core · 30% Cases · 15% Calculations · 10% Full bank and Extra, like the real exam'}))) : null,
