@@ -94,6 +94,7 @@ section.block{display:grid;gap:10px}
 .seg button span.d{font-size:12.5px;color:var(--muted);line-height:1.35}
 .seg button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 6px 18px var(--glow)}
 .seg.sec{grid-template-columns:repeat(5,1fr)}
+.seg.one{grid-template-columns:1fr;margin-bottom:8px}
 .seg button[aria-pressed="true"] .ic{background:var(--accent);color:var(--accent-ink)}
 
 /* lectures */
@@ -250,7 +251,10 @@ function rec(id, ok){ const r = DB.p[id] || {n:0,k:0,last:0}; r.n++; if(ok) r.k+
 // ---------- settings ----------
 const S = Object.assign({mode:'practice', lecs:LECS.map(l=>l[0]), fmts:['m','t'], prio:'all', count:20, smart:true, sec:'core'}, DB.set || {});
 if(!S.sec) S.sec='core';
-function inSec(q){ return S.sec==='calc' ? !!q.cl : S.sec==='case' ? !!q.cs : S.sec==='core' ? (!!q.k || !!q.kc) : S.sec==='extra' ? (!q.k && !!q.e && !q.cs && !q.co) : (!q.k && !q.e && !q.cs && !q.co); }
+// Exam mode mixes the sets like the real exam (Mathias, 10 Dec): about 45% Core, 30% Cases, 15% Calculations, 10% Extra (book).
+const MIX = [['core',0.45,'Core',q=>!!(q.k||q.kc)],['case',0.30,'Cases',q=>!!q.cs],['calc',0.15,'Calculations',q=>!!q.cl],['extra',0.10,'Extra',q=>!q.k && !!q.e && !q.cs && !q.co]];
+function mixedExam(){ return S.mode==='exam' && S.mix!==false; }
+function inSec(q){ if(mixedExam()) return MIX.some(m=>m[3](q)); return S.sec==='calc' ? !!q.cl : S.sec==='case' ? !!q.cs : S.sec==='core' ? (!!q.k || !!q.kc) : S.sec==='extra' ? (!q.k && !!q.e && !q.cs && !q.co) : (!q.k && !q.e && !q.cs && !q.co); }
 function saveSet(){ DB.set = S; save(); }
 
 // ---------- helpers ----------
@@ -293,7 +297,9 @@ function renderSetup(){
   const pct = SQ.length ? lastOk/SQ.length : 0;
   app.append(h('div',{class:'stack'},
     h('div',null, h('h1',{text:'Train for the exam'}),
-      h('p',{class:'lead', text: S.sec==='core'
+      h('p',{class:'lead', text: mixedExam()
+        ? `Mixed exam: each exam mixes the sets like the real exam, about 45% Core, 30% Cases, 15% Calculations and 10% Extra, drawn from the lectures you pick (${SQ.length} questions to draw from). No answers until you submit. Pick a single set below if you want an exam from that set only.`
+        : S.sec==='core'
         ? `Core ${SQ.length}: the most important questions in the course: the lecturer's sample questions, the key topics tested from more than one side, and the most important slide, lecture, guest-lecture and case questions, plus a few short calculations. About 4 multiple choice to 1 yes/no, as on the exam. Each quiz takes questions you have not seen first, then the ones you saw longest ago, so you cover the whole set.`
         : S.sec==='case'
         ? `Cases ${SQ.length}: real cases and recent news linked to the theory, harder than the rest. Part 1 follows the lectures, part 2 has very difficult cases, part 3 drills finance as usual vs SF 1.0, 2.0 and 3.0, and part 4 tests news from 2025–26 (court rulings, COP30 and COP31, new EU rules, cat bonds). Explanations in Norwegian, key terms in English.`
@@ -302,8 +308,11 @@ function renderSetup(){
         : S.sec==='extra'
         ? `Extra ${SQ.length}: questions that are less likely on the exam: book details beyond the slides, study results and fine detail. Use these after the main bank.`
         : `${SQ.length} questions, about 70% from the slides, 10% from what the lecturer said in class, and 20% from the textbook, readings and guest lectures. Single-answer multiple choice and true/false, just like the exam.`})),
-    block('Question set', h('div',{class:'seg sec', role:'group'}, [['core','Core '+BANK.filter(q=>q.k||q.kc).length,'The most important · start here'],['full','Full bank','Slides first · '+BANK.filter(q=>!q.k&&!q.e&&!q.cs&&!q.co).length+' questions'],['extra','Extra','Less likely on the exam · '+BANK.filter(q=>q.e).length],['case','Cases '+BANK.filter(q=>q.cs).length,'Real cases · hardest'],['calc','Calculations '+BANK.filter(q=>q.cl).length,'Short sums only']].map(([k,t,d]) =>
-      h('button',{id:'sec-'+k,'aria-pressed':String(S.sec===k), on:{click:()=>{S.sec=k; saveSet(); renderSetup();}}},
+    block('Question set', S.mode==='exam' ? h('div',{class:'seg one', role:'group'},
+        h('button',{id:'sec-mix','aria-pressed':String(mixedExam()), on:{click:()=>{S.mix=true; saveSet(); renderSetup();}}},
+          h('b',{text:'Mixed exam'}), h('span',{class:'d',text:'About 45% Core · 30% Cases · 15% Calculations · 10% Extra, like the real exam'}))) : null,
+      h('div',{class:'seg sec', role:'group'}, [['core','Core '+BANK.filter(q=>q.k||q.kc).length,'The most important · start here'],['full','Full bank','Slides first · '+BANK.filter(q=>!q.k&&!q.e&&!q.cs&&!q.co).length+' questions'],['extra','Extra','Less likely on the exam · '+BANK.filter(q=>q.e).length],['case','Cases '+BANK.filter(q=>q.cs).length,'Real cases · hardest'],['calc','Calculations '+BANK.filter(q=>q.cl).length,'Short sums only']].map(([k,t,d]) =>
+      h('button',{id:'sec-'+k,'aria-pressed':String(!mixedExam() && S.sec===k), on:{click:()=>{S.sec=k; if(S.mode==='exam') S.mix=false; saveSet(); renderSetup();}}},
         h('b',{text:t}), h('span',{class:'d',text:d}))))),
     h('div',{class:'panel dash'},
       h('div',{class:'ring'}, h('div',{html:ring(pct)}), h('div',{class:'num'}, h('div',null, h('b',{text:Math.round(pct*100)+'%'}), h('span',{text:'mastered'})))),
@@ -313,7 +322,7 @@ function renderSetup(){
         h('div',{class:'tile'}, h('b',{text:`${lastBad}`}), h('span',{text:'to review'})),
         h('div',{class:'tile'}, h('b',{text:`${FLAGS.size}`}), h('span',{text:'flagged'})))),
     block('Mode', h('div',{class:'seg', role:'group'}, MODES.map(([k,t,d]) =>
-      h('button',{id:'mode-'+k,'aria-pressed':String(S.mode===k), on:{click:()=>{S.mode=k; saveSet(); renderSetup();}}},
+      h('button',{id:'mode-'+k,'aria-pressed':String(S.mode===k), on:{click:()=>{ if(k==='exam' && S.mode!=='exam') S.mix=true; S.mode=k; saveSet(); renderSetup();}}},
         h('span',{class:'ic', html:ICON[k]}), h('b',{text:t}), h('span',{class:'d',text:d}))))),
     block('Lectures', [
       h('div',{class:'lecs'}, LECS.map(([id,name]) => { const st=lecStats(id);
@@ -325,8 +334,8 @@ function renderSetup(){
         h('button',{class:'linkbtn', id:'lec-all', on:{click:()=>{S.lecs=LECS.map(l=>l[0]); saveSet(); renderSetup();}}, text:'Select all'}),
         h('button',{class:'linkbtn', id:'lec-none', on:{click:()=>{S.lecs=[]; saveSet(); renderSetup();}}, text:'Clear all'}))]),
     block('Question type', h('div',{class:'row'}, FMTS.map(([k,t]) => chip('fmt-'+k, t, S.fmts.includes(k), ()=>{ S.fmts = S.fmts.includes(k)? S.fmts.filter(x=>x!==k):[...S.fmts,k]; }))),
-      (S.sec==='core' || S.sec==='case' || S.sec==='calc') ? null : h('div',{class:'row'}, chip('prio-all','All priorities',S.prio==='all',()=>S.prio='all'), chip('prio-h','High priority only',S.prio==='H',()=>S.prio='H'), chip('tr-only','New from lecture recordings',!!S.trOnly,()=>S.trOnly=!S.trOnly))),
-    block('Number of questions', h('div',{class:'row'}, [10,20,40,80,0].map(n => chip('count-'+n, n?String(n):'All', S.count===n, ()=>S.count=n)),
+      (S.sec==='core' || S.sec==='case' || S.sec==='calc' || mixedExam()) ? null : h('div',{class:'row'}, chip('prio-all','All priorities',S.prio==='all',()=>S.prio='all'), chip('prio-h','High priority only',S.prio==='H',()=>S.prio='H'), chip('tr-only','New from lecture recordings',!!S.trOnly,()=>S.trOnly=!S.trOnly))),
+    block('Number of questions', h('div',{class:'row'}, [10,20,40,80,0].map(n => chip('count-'+n, n?String(n):(mixedExam()?'50 (exam)':'All'), S.count===n, ()=>S.count=n)),
       S.mode==='practice' ? chip('smart','Mix in recent mistakes', S.smart, ()=>S.smart=!S.smart) : null)),
     startBar()
   ));
@@ -334,6 +343,12 @@ function renderSetup(){
 function block(label, ...kids){ return h('section',{class:'block'}, h('p',{class:'label',text:label}), ...kids); }
 function chip(id, text, on, fn){ return h('button',{class:'chip', id, 'aria-pressed':String(on), on:{click:()=>{fn(); saveSet(); renderSetup();}}, text}); }
 function startBar(){
+  if(mixedExam()){
+    const n = S.count || 50, m = mixPlan(n);
+    const msg = m.total ? [h('b',{text:String(m.total)}), ' questions: ' + m.plan.filter(x=>x.take).map(x=>`${x.take} ${x.name}`).join(' · ')] : ['No questions match your filters.'];
+    return h('div',{class:'startbar'}, h('span',{class:'info'}, msg),
+      h('button',{class:'primary', id:'start', disabled:!m.total, on:{click:()=>startSession(null, n)}, text:'Start exam'}));
+  }
   const p = pool(), n = S.count ? Math.min(S.count, p.length) : p.length;
   const msg = p.length ? [h('b',{text:String(n)}), ` questions of ${p.length} available`]
     : [S.mode==='wrong' ? 'No mistakes to review yet.' : S.mode==='flagged' ? 'You have not flagged any questions yet.' : 'No questions match your filters.'];
@@ -376,9 +391,27 @@ function draw(p, n, mistakes){
   add(shuffle(p.filter(third)), n);
   return shuffle(out);
 }
+// Mixed exam: split n over the sets by weight (largest remainder), move any shortfall to the other sets,
+// and draw inside each set with draw() so the whole set still gets covered over time.
+function mixPools(){
+  const ok = q => S.lecs.includes(q.l) && (S.fmts.includes(q.f)||!S.fmts.some(f=>f==='m'||f==='t'));
+  const used = new Set(), P = {};
+  for(const [k,,,test] of MIX){ P[k] = BANK.filter(q => ok(q) && test(q) && !used.has(q.id)); P[k].forEach(q=>used.add(q.id)); }
+  return P;
+}
+function mixPlan(n){
+  const P = mixPools();
+  const plan = MIX.map(([k,w,name]) => ({k, w, name, exact:n*w, avail:P[k].length, take:0}));
+  plan.forEach(x => x.take = Math.min(Math.floor(x.exact), x.avail));
+  let left = n - plan.reduce((s,x)=>s+x.take, 0);
+  const order = plan.slice().sort((a,b) => (b.exact-Math.floor(b.exact)) - (a.exact-Math.floor(a.exact)) || b.w-a.w);
+  while(left>0 && order.some(x=>x.take<x.avail)){ for(const x of order){ if(left<=0) break; if(x.take<x.avail){ x.take++; left--; } } }
+  return {P, plan, total:n-left};
+}
+function drawMix(n){ const {P, plan} = mixPlan(n); let out = []; for(const x of plan) out = out.concat(draw(P[x.k], x.take, false)); return shuffle(out); }
 function startSession(p, n){
   DB.sess = (DB.sess||0) + 1; save();
-  const list = (S.mode==='practice' || S.mode==='exam') ? draw(p, n, S.mode==='practice' && S.smart) : shuffle(p).slice(0, n);
+  const list = mixedExam() ? drawMix(n) : (S.mode==='practice' || S.mode==='exam') ? draw(p, n, S.mode==='practice' && S.smart) : shuffle(p).slice(0, n);
   SES = { exam:S.mode==='exam', i:0, t0:Date.now(), confirm:false,
     items: list.map(q => ({ id:q.id, order: (q.f==='t' || q.x) ? q.o.map((_,i)=>i) : shuffle(q.o.map((_,i)=>i)), chosen:[], done:false, ok:false })) };
   stopTimer(); timer = setInterval(tick, 1000);
