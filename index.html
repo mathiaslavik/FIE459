@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FIE459</title>
-<meta name="theme-color" content="#0D0F15">
+<meta name="theme-color" content="#F1F7F3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="FIE459">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -26,25 +26,18 @@ img{max-width:100%}[hidden]{display:none!important}
 <style>
 /* Layout: single centred column. Home = dashboard (ring + stat tiles) then setup; quiz = one elevated card. */
 :root{
-  --bg:#F3F4F7; --bg2:#E9EBF1; --surface:#FFFFFF; --surface2:#F7F8FB; --ink:#141824; --muted:#5E6577; --line:#DDE0E8;
-  --accent:#4C51D9; --accent2:#7B5CE6; --accent-ink:#FFFFFF; --accent-soft:#E9EAFC; --glow:rgba(76,81,217,.16);
-  --ok:#17804A; --ok-soft:#E0F4E8; --bad:#C2372D; --bad-soft:#FCE6E3; --warn:#A06A00; --warn-soft:#FDF2DA;
-  --shadow:0 1px 2px rgba(20,24,36,.06),0 8px 24px rgba(20,24,36,.06);
+  /* light green-and-white theme (Mathias, 10 Dec): always light; green brand, neutral ink for a picked option,
+     green/red kept for right/wrong answers */
+  --bg:#F1F7F3; --bg2:#E6F0E9; --surface:#FFFFFF; --surface2:#F6FAF7; --ink:#12241A; --muted:#536459; --line:#D8E5DC;
+  --accent:#16774A; --accent2:#1B8654; --accent-ink:#FFFFFF; --accent-soft:#E2F2E8; --glow:rgba(27,134,84,.14);
+  --sel:#1F3328; --sel-soft:#EAF0EC;
+  --ok:#13773B; --ok-soft:#E2F6E8; --bad:#BF3A2F; --bad-soft:#FCE5E2; --warn:#8F6200; --warn-soft:#FBF0D3;
+  --shadow:0 1px 2px rgba(18,36,26,.06),0 8px 24px rgba(18,36,26,.06);
   --f-display:"Fraunces",Georgia,"Times New Roman",serif;
   --f-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
-  --r:16px;
+  --r:16px; color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0D0F15; --bg2:#12151D; --surface:#161922; --surface2:#1B1F2A; --ink:#E8EAF0; --muted:#949AAD; --line:#272B37;
-  --accent:#8C8FF5; --accent2:#B08CF7; --accent-ink:#0D0F15; --accent-soft:#22243F; --glow:rgba(140,143,245,.16);
-  --ok:#5BD08F; --ok-soft:#12301F; --bad:#F2887D; --bad-soft:#3A1B18; --warn:#EDB95A; --warn-soft:#33280F;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.25); color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0D0F15; --bg2:#12151D; --surface:#161922; --surface2:#1B1F2A; --ink:#E8EAF0; --muted:#949AAD; --line:#272B37;
-  --accent:#8C8FF5; --accent2:#B08CF7; --accent-ink:#0D0F15; --accent-soft:#22243F; --glow:rgba(140,143,245,.16);
-  --ok:#5BD08F; --ok-soft:#12301F; --bad:#F2887D; --bad-soft:#3A1B18; --warn:#EDB95A; --warn-soft:#33280F;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.25); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);background-image:radial-gradient(900px 420px at 85% -120px,var(--glow),transparent 70%);background-attachment:fixed;color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
@@ -138,11 +131,11 @@ p.intro{font-size:16px;line-height:1.5;margin:10px 0 8px;font-weight:500}
 .stem{font-family:var(--f-display);font-size:21px;line-height:1.42;margin:0;font-weight:500}
 .opts{display:grid;gap:10px}
 .opt{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;text-align:left;background:var(--surface2);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;font-size:15px;transition:border-color .12s,background .12s,transform .1s}
-.opt:not(:disabled):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.opt:not(:disabled):hover{border-color:color-mix(in srgb,var(--sel) 40%,var(--line))}
 .opt:not(:disabled):active{transform:scale(.995)}
 .opt .key{font-family:var(--f-mono);font-size:12.5px;font-weight:500;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;border:1.5px solid var(--line);background:var(--surface)}
-.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.opt[aria-pressed="true"] .key{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.opt[aria-pressed="true"]{border-color:var(--sel);background:var(--sel-soft)}
+.opt[aria-pressed="true"] .key{background:var(--sel);color:#FFFFFF;border-color:var(--sel)}
 .opt .why{display:block;font-size:13.5px;color:var(--muted);margin-top:5px}
 .opt.right{border-color:var(--ok);background:var(--ok-soft)}
 .opt.right .key{background:var(--ok);border-color:var(--ok);color:var(--surface)}
@@ -171,7 +164,7 @@ details.deep .body{display:grid;gap:12px;margin-top:12px;max-width:68ch}
 .kbd{font-size:12px;color:var(--muted);margin-top:14px}
 .grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:16px}
 .grid button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-family:var(--f-mono);font-size:11.5px;padding:0}
-.grid button.ans{background:var(--accent-soft);border-color:var(--accent)}
+.grid button.ans{background:var(--sel-soft);border-color:var(--sel)}
 .grid button.fl{box-shadow:inset 0 -3px 0 var(--warn)}
 .grid button.cur{outline:2px solid var(--ink);outline-offset:1px}
 .confirm{background:var(--warn-soft);border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
