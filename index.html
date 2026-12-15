@@ -188,6 +188,11 @@ td .bar{min-width:80px}
 .review summary .m{font-family:var(--f-mono);font-size:11px;padding-top:3px;color:var(--bad);font-weight:500}
 .review .inner{display:grid;gap:10px;margin-top:12px}
 .empty{color:var(--muted);padding:12px 0}
+.retire{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.retire .txt{color:var(--muted);font-size:14px}
+.retire .txt b{color:var(--ink);font-variant-numeric:tabular-nums}
+.retnote{margin:0;font-size:13px;font-weight:600;color:var(--ok)}
+.confirm.retask .left{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:640px){
   .seg{grid-template-columns:1fr 1fr}
   .seg.sec{grid-template-columns:1fr 1fr}
@@ -347,7 +352,16 @@ function save(){ try{ DB.flags=[...FLAGS]; localStorage.setItem(STORE, JSON.stri
 function reloadDB(){ const s = load(), keep = DB.set; DB = s; if(keep) DB.set = keep; FLAGS = new Set(DB.flags || []); }
 // ls = number of the last quiz the question was answered in; st = how many quizzes in a row
 function mark(r){ const s = DB.sess||0; if(r.ls===s) return; r.st = (r.ls===s-1) ? (r.st||1)+1 : 1; r.ls = s; }
-function rec(id, ok){ const r = DB.p[id] || {n:0,k:0,last:0}; r.n++; if(ok) r.k++; r.last = ok?1:-1; mark(r); DB.p[id]=r; save(); }
+// v52 (Mathias, 15 Dec): a question answered correctly 3 times in a row is taken out of every set until the rule is reset.
+// cs = correct answers in a row. Records saved before v52 have no cs: if every answer was correct it is the number of
+// answers, otherwise 1 if the last answer was correct (the full order of older answers was not saved).
+const RETIRE = 3;
+function streak(r){ return !r ? 0 : r.cs!=null ? r.cs : (r.n>0 && r.k===r.n) ? r.n : (r.last>0 ? 1 : 0); }
+function retired(q){ return streak(DB.p[q.id]) >= RETIRE; }
+function retiredCount(){ return BANK.filter(retired).length; }
+function resetRetired(){ for(const id in DB.p) DB.p[id].cs = 0; save(); }
+function rec(id, ok){ const r = DB.p[id] || {n:0,k:0,last:0}, was = streak(r); r.n++; if(ok) r.k++; r.last = ok?1:-1; r.cs = ok ? was+1 : 0; mark(r); DB.p[id]=r; save();
+  if(ok && was+1===RETIRE && typeof SES!=='undefined' && SES) (SES.newRet = SES.newRet || []).push(id); }
 
 // ---------- settings ----------
 const S = Object.assign({mode:'practice', lecs:LECS.map(l=>l[0]), fmts:['m','t'], prio:'all', count:20, smart:true, sec:'core'}, DB.set || {});
@@ -388,8 +402,8 @@ function isYN(q){ return q.f==='t' && q.o[0][0]==='Yes'; }
 function keyFor(q, pos){ return q.f==='t' ? (isYN(q) ? (pos?'N':'Y') : (pos?'F':'T')) : String.fromCharCode(65+pos); }
 
 function pool(){
-  if(S.mode==='flagged') return BANK.filter(q => FLAGS.has(q.id));   // the whole flagged pile, all sets, until unflagged
-  return BANK.filter(q => inSec(q) && S.lecs.includes(q.l) && (S.fmts.includes(q.f)||!S.fmts.some(f=>f==='m'||f==='t')) && (S.sec==='core' || S.sec==='case' || S.sec==='calc' || S.sec==='def' || S.sec==='abbr' || S.sec==='hard' || S.sec==='who' || S.sec==='past' || S.sec==='kcalc' || S.sec==='guest' || S.sec==='names' || S.sec==='ethics' || S.sec==='purpose' || S.sec==='top' || S.prio==='all' || q.p==='H')
+  if(S.mode==='flagged') return BANK.filter(q => FLAGS.has(q.id) && !retired(q));   // the whole flagged pile, all sets, until unflagged
+  return BANK.filter(q => !retired(q) && inSec(q) && S.lecs.includes(q.l) && (S.fmts.includes(q.f)||!S.fmts.some(f=>f==='m'||f==='t')) && (S.sec==='core' || S.sec==='case' || S.sec==='calc' || S.sec==='def' || S.sec==='abbr' || S.sec==='hard' || S.sec==='who' || S.sec==='past' || S.sec==='kcalc' || S.sec==='guest' || S.sec==='names' || S.sec==='ethics' || S.sec==='purpose' || S.sec==='top' || S.prio==='all' || q.p==='H')
     && (S.sec==='core' || S.sec==='case' || S.sec==='calc' || S.sec==='def' || S.sec==='abbr' || S.sec==='hard' || S.sec==='who' || S.sec==='past' || S.sec==='kcalc' || S.sec==='guest' || S.sec==='names' || S.sec==='ethics' || S.sec==='purpose' || S.sec==='top' || !S.trOnly || q.id.startsWith('TR'))
     && (S.mode!=='wrong' || (DB.p[q.id] && DB.p[q.id].last<0)));
 }
@@ -417,6 +431,7 @@ function renderSetup(){
         h('div',{class:'tile'}, h('b',{text:`${seen}`}), h('span',{text: DR ? `of ${SQ.length} exercises done` : `of ${SQ.length} seen`})),
         h('div',{class:'tile'}, h('b',{text:`${lastBad}`}), h('span',{text: DR ? 'to redo' : 'to review'})),
         DR ? h('div',{class:'tile'}, h('b',{text:`${lastOk}`}), h('span',{text:'perfect last time'})) : h('div',{class:'tile'}, h('b',{text:`${FLAGS.size}`}), h('span',{text:'flagged'})))),
+    DR ? null : retiredBlock(renderSetup),
     DR ? null : block('Mode', h('div',{class:'seg', role:'group'}, MODES.map(([k,t,d]) =>
       h('button',{id:'mode-'+k,'aria-pressed':String(S.mode===k), on:{click:()=>{ if(k==='exam' && S.mode!=='exam') S.mix=true; S.mode=k; saveSet(); renderSetup();}}},
         h('span',{class:'ic', html:ICON[k]}), h('b',{text:t}), h('span',{class:'d',text:d}))))),
@@ -436,6 +451,17 @@ function renderSetup(){
     DR ? dStartBar() : startBar()
   ));
 }
+let retAsk = false;
+function retiredBlock(rerender){
+  const n = retiredCount();
+  return block('Mastered: 3 correct in a row', retAsk
+    ? h('div',{class:'confirm retask'}, h('span',{text:`Bring back all ${n} hidden questions and start counting from zero?`}), h('div',{class:'left'},
+        h('button',{class:'ghost',id:'ret-cancel',on:{click:()=>{retAsk=false; rerender();}},text:'Cancel'}),
+        h('button',{class:'primary',id:'ret-yes',on:{click:()=>{resetRetired(); retAsk=false; rerender();}},text:'Reset'})))
+    : h('div',{class:'retire'}, h('span',{class:'txt',id:'ret-info'}, ...(n ? [h('b',{text:String(n)}), ` question${n===1?'':'s'} answered correctly 3 times in a row ${n===1?'is':'are'} hidden from every set.`]
+        : ['Questions you answer correctly 3 times in a row are hidden from every set. None yet.'])),
+      n ? h('button',{class:'ghost',id:'ret-reset',on:{click:()=>{retAsk=true; rerender();}},text:'Reset the 3-in-a-row rule'}) : null));
+}
 function block(label, ...kids){ return h('section',{class:'block'}, h('p',{class:'label',text:label}), ...kids); }
 function chip(id, text, on, fn){ return h('button',{class:'chip', id, 'aria-pressed':String(on), on:{click:()=>{fn(); saveSet(); renderSetup();}}, text}); }
 function startBar(){
@@ -446,8 +472,10 @@ function startBar(){
       h('button',{class:'primary', id:'start', disabled:!m.total, on:{click:()=>startSession(null, n)}, text:'Start exam'}));
   }
   const p = pool(), n = S.count ? Math.min(S.count, p.length) : p.length;
-  const msg = p.length ? (S.mode==='flagged' ? [h('b',{text:String(n)}), ` of your ${p.length} flagged questions (all sets)`] : [h('b',{text:String(n)}), ` questions of ${p.length} available`])
-    : [S.mode==='wrong' ? 'No mistakes to review yet.' : S.mode==='flagged' ? 'You have not flagged any questions yet.' : 'No questions match your filters.'];
+  const hid = (S.mode==='wrong') ? 0 : BANK.filter(q => retired(q) && (S.mode==='flagged' ? FLAGS.has(q.id) : inSec(q) && S.lecs.includes(q.l))).length;
+  const hidTxt = hid ? ` · ${hid} hidden (3 in a row)` : '';
+  const msg = p.length ? (S.mode==='flagged' ? [h('b',{text:String(n)}), ` of your ${p.length} flagged questions (all sets)${hidTxt}`] : [h('b',{text:String(n)}), ` questions of ${p.length} available${hidTxt}`])
+    : [S.mode==='wrong' ? 'No mistakes to review yet.' : hid ? `All ${hid} questions here are answered correctly 3 times in a row and hidden.` : S.mode==='flagged' ? 'You have not flagged any questions yet.' : 'No questions match your filters.'];
   return h('div',{class:'startbar'}, h('span',{class:'info'}, msg),
     h('button',{class:'primary', id:'start', disabled:!p.length, on:{click:()=>startSession(p, n)}, text: S.mode==='exam' ? 'Start exam' : 'Start'}));
 }
@@ -490,7 +518,7 @@ function draw(p, n, mistakes){
 // Mixed exam: split n over the sets by weight (largest remainder), move any shortfall to the other sets,
 // and draw inside each set with draw() so the whole set still gets covered over time.
 function mixPools(){
-  const ok = q => S.lecs.includes(q.l) && (S.fmts.includes(q.f)||!S.fmts.some(f=>f==='m'||f==='t'));
+  const ok = q => !retired(q) && S.lecs.includes(q.l) && (S.fmts.includes(q.f)||!S.fmts.some(f=>f==='m'||f==='t'));
   const used = new Set(), P = {};
   for(const [k,,,test] of MIX){ P[k] = BANK.filter(q => ok(q) && test(q) && !used.has(q.id)); P[k].forEach(q=>used.add(q.id)); }
   return P;
@@ -636,7 +664,8 @@ function explain(q){
 }
 function feedback(q, it){
   const box = h('div',{style:'display:grid;gap:14px'},
-    h('div',{class:'verdict '+(it.ok?'ok':'bad')}, h('span',{class:'vi', html: it.ok?ICON.ok:ICON.bad}), h('b',{text: it.ok ? 'Correct' : (it.chosen.length ? 'Not quite' : 'Answer shown')}), h('span',{text:q.es})));
+    h('div',{class:'verdict '+(it.ok?'ok':'bad')}, h('span',{class:'vi', html: it.ok?ICON.ok:ICON.bad}), h('b',{text: it.ok ? 'Correct' : (it.chosen.length ? 'Not quite' : 'Answer shown')}), h('span',{text:q.es})),
+    it.ok && SES && SES.newRet && SES.newRet.includes(it.id) ? h('p',{class:'retnote',id:'ret-note',text:'3 correct in a row: this question is now hidden from every set.'}) : null);
   box.append(h('details',{class:'deep', open: !it.ok}, h('summary',{text:'Full explanation'}), h('div',{class:'body'}, explain(q))));
   return box;
 }
@@ -678,7 +707,7 @@ function renderResults(){
       h('div',{class:'ring'}, h('div',{html:ring(shown)}), h('div',{class:'num'}, h('div',null, h('b',{text: P ? String(P.got) : Math.round(pct*100)+'%'}), h('span',{text: P ? `of ${P.max} points` : 'correct'})))),
       h('div',null, h('p',{class:'label',text: SES.exam?'Exam submitted':'Round complete'}),
         h('h1',{text: shown>=.8?'Strong work':shown>=.6?'Good progress':'Keep going'}),
-        h('p',{class:'of',text: (P ? `${P.got} of ${P.max} points (${Math.round(shown*100)}%) · ${ok.length} of ${N} correct · no minus points${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}` : `${ok.length} of ${done.length} correct${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}`) + (SES.items.some(x=>x.peek) ? ` · ${SES.items.filter(x=>x.peek).length} answers shown` : '')}))),
+        h('p',{class:'of',text: (P ? `${P.got} of ${P.max} points (${Math.round(shown*100)}%) · ${ok.length} of ${N} correct · no minus points${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}` : `${ok.length} of ${done.length} correct${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}`) + (SES.items.some(x=>x.peek) ? ` · ${SES.items.filter(x=>x.peek).length} answers shown` : '') + (SES.newRet && SES.newRet.length ? ` · ${SES.newRet.length} now hidden (3 correct in a row)` : '')}))),
     P ? block('By part', h('div',{class:'panel tablewrap'}, h('table',null,
       h('thead',null,h('tr',null,h('th',{text:'Part'}),h('th',{text:'Correct'}),h('th',{text:'Points'}),h('th',{text:''}))),
       h('tbody',null, [1,2,3].filter(k=>P.parts[k]).map(k=>{ const pp=P.parts[k]; return h('tr',null,
@@ -725,6 +754,7 @@ function renderProgress(){
       h('tbody',null, LECS.map(([id,name])=>{ const s=lecStats(id); return h('tr',null,
         h('td',{text:lecLabel(id)+' '+name}), h('td',{class:'num',text:`${s.seen}/${s.n}`}), h('td',{class:'num',text:String(s.k)}), h('td',{class:'num',text:String(s.w)}),
         h('td',null, bar(s.k, s.w, s.n))); }))))),
+    retiredBlock(renderProgress),
     block('Reset', resetAsk
       ? h('div',{class:'confirm'}, h('span',{text:'Delete all progress and flags?'}), h('div',{class:'left'},
           h('button',{class:'ghost',id:'reset-cancel',on:{click:()=>{resetAsk=false; renderProgress();}},text:'Cancel'}),
