@@ -503,28 +503,37 @@ function mixPlan(n){
   return {P, plan, total:n-left};
 }
 // v43: the real exam's format and points (Part I 20% true/false, 1 point; Part II 60% MC, 2 points; Part III 20% MC, 3 points;
-// no minus points). The true/false share is spread over the sets in proportion to their share; the hardest MC (difficulty) form Part III.
+// no minus points).
 function mixSplit(n){ const t = Math.round(n*0.2), p3 = Math.round(n*0.2); return {t, p2:n-t-p3, p3}; }
 function mixPoints(n){ const s = mixSplit(n); return s.t + 2*s.p2 + 3*s.p3; }
 let MIXPP = {};
 const PARTLBL = {1:'Part I · 1 point', 2:'Part II · 2 points', 3:'Part III · 3 points'};
-function drawMix(n){
-  const {P, plan} = mixPlan(n), isT = q => q.f==='t';
-  const total = plan.reduce((s,x)=>s+x.take,0), sp = mixSplit(total);
-  const tfAv = {}, mcAv = {};
-  for(const x of plan){ tfAv[x.k] = P[x.k].filter(isT).length; mcAv[x.k] = P[x.k].length - tfAv[x.k]; }
-  const cap = x => Math.min(tfAv[x.k], x.take);
-  const T = Math.min(sp.t, plan.reduce((s,x)=>s+cap(x),0));
-  const want = plan.map(x => ({x, exact: total ? T*x.take/total : 0}));
-  want.forEach(w => { w.x.tf = Math.min(Math.floor(w.exact), cap(w.x)); });
-  let left = T - plan.reduce((s,x)=>s+x.tf,0);
+// v44: each part gets the right difficulty. Part I: true/false, easy ones (difficulty 1-2) first. Part III (3 points): MC with
+// difficulty 3 or more. Part II (2 points): MC with difficulty up to 3. Each part is spread over the sets in proportion to their share.
+function mixAlloc(plan, total, base, cap, key){
+  const B = plan.reduce((s,x)=>s+base(x),0);
+  const want = plan.map(x => ({x, exact: B ? total*base(x)/B : 0}));
+  want.forEach(w => { w.x[key] = Math.min(Math.floor(w.exact), cap(w.x)); });
+  let left = Math.min(total, plan.reduce((s,x)=>s+cap(x),0)) - plan.reduce((s,x)=>s+x[key],0);
   const ord = want.slice().sort((a,b)=>(b.exact-Math.floor(b.exact))-(a.exact-Math.floor(a.exact)));
-  while(left>0 && ord.some(w=>w.x.tf<cap(w.x))){ for(const w of ord){ if(left<=0) break; if(w.x.tf<cap(w.x)){ w.x.tf++; left--; } } }
-  plan.forEach(x => { x.tf = Math.max(x.tf, x.take - mcAv[x.k]); });
-  let tf = [], mc = [];
-  for(const x of plan){ tf = tf.concat(draw(P[x.k].filter(isT), x.tf, false)); mc = mc.concat(draw(P[x.k].filter(q=>!isT(q)), x.take - x.tf, false)); }
-  const hard = shuffle(mc).sort((a,b)=>(b.d||0)-(a.d||0));
-  const p3 = hard.slice(0, Math.min(sp.p3, hard.length)), p2 = hard.slice(p3.length);
+  while(left>0 && ord.some(w=>w.x[key]<cap(w.x))){ for(const w of ord){ if(left<=0) break; if(w.x[key]<cap(w.x)){ w.x[key]++; left--; } } }
+}
+function drawMix(n){
+  const {P, plan} = mixPlan(n), isT = q => q.f==='t', D = q => q.d||2;
+  const total = plan.reduce((s,x)=>s+x.take,0), sp = mixSplit(total);
+  for(const x of plan){ const a = P[x.k]; x.T = a.filter(isT); x.M = a.filter(q=>!isT(q)); x.H = x.M.filter(q=>D(q)>=3); }
+  mixAlloc(plan, sp.t, x=>x.take, x=>Math.min(x.T.length, x.take), 'tf');
+  plan.forEach(x => { x.tf = Math.max(x.tf, x.take - x.M.length); x.mc = x.take - x.tf; });
+  mixAlloc(plan, sp.p3, x=>x.mc, x=>Math.min(x.H.length, x.mc), 'p3');
+  let tf = [], p2 = [], p3 = [];
+  for(const x of plan){
+    const t1 = draw(x.T.filter(q=>D(q)<=2), x.tf, false), t1s = new Set(t1.map(q=>q.id));
+    tf = tf.concat(t1, draw(x.T.filter(q=>!t1s.has(q.id)), x.tf - t1.length, false));
+    const hh = draw(x.H, x.p3, false), hs = new Set(hh.map(q=>q.id)); p3 = p3.concat(hh);
+    const rest = x.M.filter(q=>!hs.has(q.id)), m1 = draw(rest.filter(q=>D(q)<=3), x.mc - x.p3, false), ms = new Set(m1.map(q=>q.id));
+    p2 = p2.concat(m1, draw(rest.filter(q=>!ms.has(q.id)), x.mc - x.p3 - m1.length, false));
+  }
+  if(p3.length < sp.p3){ p2.sort((a,b)=>D(b)-D(a)); p3 = p3.concat(p2.splice(0, sp.p3 - p3.length)); }
   MIXPP = {};
   tf.forEach(q=>MIXPP[q.id]=1); p2.forEach(q=>MIXPP[q.id]=2); p3.forEach(q=>MIXPP[q.id]=3);
   return shuffle(tf).concat(shuffle(p2), shuffle(p3));
@@ -579,7 +588,7 @@ function renderQuestion(){
   it.order.forEach((oi, pos) => {
     const o = q.o[oi], sel = it.chosen.includes(oi);
     let cls = 'opt';
-    const reveal = it.done && !SES.exam;
+    const reveal = it.done && (!SES.exam || it.peek);
     if(reveal){ if(q.c.includes(oi)) cls+=' right'; else if(sel) cls+=' wrong'; }
     const showWhy = reveal && (sel || q.c.includes(oi));
     opts.append(h('button',{class:cls, id:`opt-${pos}`, 'aria-pressed':String(sel), disabled:reveal,
@@ -589,7 +598,7 @@ function renderQuestion(){
   });
 
   const card = h('div',{class:'card'}, meta, h('p',{class:'stem',text:q.s}), opts);
-  if(it.done && !SES.exam) card.append(feedback(q, it));
+  if(it.done && (!SES.exam || it.peek)) card.append(feedback(q, it));
 
   const acts = h('div',{class:'actions'});
   const left = h('div',{class:'left'},
@@ -598,6 +607,7 @@ function renderQuestion(){
   let main;
   if(SES.exam){
     main = h('div',{class:'left'},
+      !it.peek ? h('button',{class:'ghost', id:'peek', on:{click:peek}, text:'Show answer'}) : null,
       SES.i>0 ? h('button',{class:'ghost', id:'prev', on:{click:()=>{SES.i--; renderQuestion();}}, text:'Back'}) : null,
       SES.i<N-1 ? h('button',{class:'primary', id:'next', on:{click:()=>{SES.i++; renderQuestion();}}, text:'Next'})
                : h('button',{class:'primary', id:'submit', on:{click:askSubmit}, text:'Submit'}));
@@ -624,19 +634,21 @@ function explain(q){
 }
 function feedback(q, it){
   const box = h('div',{style:'display:grid;gap:14px'},
-    h('div',{class:'verdict '+(it.ok?'ok':'bad')}, h('span',{class:'vi', html: it.ok?ICON.ok:ICON.bad}), h('b',{text: it.ok ? 'Correct' : 'Not quite'}), h('span',{text:q.es})));
+    h('div',{class:'verdict '+(it.ok?'ok':'bad')}, h('span',{class:'vi', html: it.ok?ICON.ok:ICON.bad}), h('b',{text: it.ok ? 'Correct' : (it.chosen.length ? 'Not quite' : 'Answer shown')}), h('span',{text:q.es})));
   box.append(h('details',{class:'deep', open: !it.ok}, h('summary',{text:'Full explanation'}), h('div',{class:'body'}, explain(q))));
   return box;
 }
 function choose(oi){
   const it = SES.items[SES.i], q = BYID[it.id];
-  if(it.done && !SES.exam) return;
+  if(it.done && (!SES.exam || it.peek)) return;
   if(q.f==='s'){ it.chosen = it.chosen.includes(oi) ? it.chosen.filter(x=>x!==oi) : (it.chosen.length < q.c.length ? [...it.chosen, oi] : it.chosen); }
   else it.chosen = [oi];
   renderQuestion();
 }
 function grade(it){ const q=BYID[it.id]; it.ok = sameSet(it.chosen, q.c); it.done = true; }
 function answer(){ const it=SES.items[SES.i]; grade(it); rec(it.id, it.ok); renderQuestion(); }
+// v44: in an exam, 'Show answer' locks the question and shows the key and explanation; it is scored on the answer chosen before (none = unanswered).
+function peek(){ const it=SES.items[SES.i]; grade(it); it.peek = true; renderQuestion(); }
 function next(){ if(SES.i < SES.items.length-1){ SES.i++; renderQuestion(); window.scrollTo(0,0); } else finish(); }
 function askSubmit(){ SES.confirm = true; renderQuestion(); }
 function finish(){
@@ -664,7 +676,7 @@ function renderResults(){
       h('div',{class:'ring'}, h('div',{html:ring(shown)}), h('div',{class:'num'}, h('div',null, h('b',{text: P ? String(P.got) : Math.round(pct*100)+'%'}), h('span',{text: P ? `of ${P.max} points` : 'correct'})))),
       h('div',null, h('p',{class:'label',text: SES.exam?'Exam submitted':'Round complete'}),
         h('h1',{text: shown>=.8?'Strong work':shown>=.6?'Good progress':'Keep going'}),
-        h('p',{class:'of',text: P ? `${P.got} of ${P.max} points (${Math.round(shown*100)}%) · ${ok.length} of ${N} correct · no minus points${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}` : `${ok.length} of ${done.length} correct${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}`}))),
+        h('p',{class:'of',text: (P ? `${P.got} of ${P.max} points (${Math.round(shown*100)}%) · ${ok.length} of ${N} correct · no minus points${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}` : `${ok.length} of ${done.length} correct${done.length<N?` · ${N-done.length} unanswered`:''} · ${fmtTime(secs)}`) + (SES.items.some(x=>x.peek) ? ` · ${SES.items.filter(x=>x.peek).length} answers shown` : '')}))),
     P ? block('By part', h('div',{class:'panel tablewrap'}, h('table',null,
       h('thead',null,h('tr',null,h('th',{text:'Part'}),h('th',{text:'Correct'}),h('th',{text:'Points'}),h('th',{text:''}))),
       h('tbody',null, [1,2,3].filter(k=>P.parts[k]).map(k=>{ const pp=P.parts[k]; return h('tr',null,
